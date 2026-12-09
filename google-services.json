@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1030662973953",
+    "project_id": "bemiypnravtj",
+    "storage_bucket": "bemiypnravtj.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1030662973953:android:e7a34435cb3fba95c2ae00",
+        "android_client_info": {
+          "package_name": "tj.bemiyonrav.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC-rTSZsAT3ZX2Z0rR44krh7XX3Y3lcfC0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
