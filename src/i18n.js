@@ -1208,7 +1208,7 @@ const STRINGS = {
     offlineBanner: '无网络 — 显示本地缓存',
     quickAddTitle: '快速发布',
     quickAddLead: '几分钟完成发布——一步一步，轻松无忧。',
-    quickAddPostHint: '在应用中逐步填写'
+    quickAddPostHint: '在应用中逐步填写',
     quickAddWaHint: '通过 WhatsApp 机器人发布',
     quickAddTgHint: '或通过 Telegram 发布',
     quickAddOnSite: '或在应用中逐步填写',
