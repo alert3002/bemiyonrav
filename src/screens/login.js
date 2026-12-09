@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native'
+import { BackHandler, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { api, saveSession } from '../api'
 import { errorText, useI18n } from '../i18n'
@@ -29,14 +29,30 @@ export function LoginScreen({ navigation, route }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const boxes = [useRef(null), useRef(null), useRef(null), useRef(null)]
+  const verifying = useRef(false)
   const phone = `+992${local}`
   const shownPhone = `+992 ${formatLocal(local)}`.trim()
+  const locked = step === 'code'
 
   useEffect(() => {
     if (seconds <= 0) return undefined
     const timer = setTimeout(() => setSeconds((value) => value - 1), 1000)
     return () => clearTimeout(timer)
   }, [seconds])
+
+  useEffect(() => {
+    const sub = navigation.addListener('beforeRemove', (event) => {
+      if (!locked) return
+      event.preventDefault()
+    })
+    return sub
+  }, [navigation, locked])
+
+  useEffect(() => {
+    if (!locked) return undefined
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true)
+    return () => sub.remove()
+  }, [locked])
 
   async function requestCode() {
     if (local.length < 9) {
@@ -79,23 +95,37 @@ export function LoginScreen({ navigation, route }) {
     }
   }
 
+  function applyCode(raw, autoSubmit = true) {
+    const only = String(raw || '').replace(/\D/g, '').slice(0, 4)
+    if (!only) return
+    const next = ['', '', '', '']
+    only.split('').forEach((char, place) => { next[place] = char })
+    setDigits(next)
+    if (only.length >= 4 && autoSubmit) {
+      setTimeout(() => verifyWithCode(only), 40)
+      return
+    }
+    const focusAt = Math.min(only.length, 3)
+    boxes[focusAt]?.current?.focus()
+  }
+
   function typeDigit(index, raw) {
     const only = raw.replace(/\D/g, '')
-    if (only.length > 1) {
-      const next = ['', '', '', '']
-      only.slice(0, 4).split('').forEach((char, place) => { next[place] = char })
-      setDigits(next)
+    if (only.length > 1 || (index === 0 && only.length === 4)) {
+      applyCode(only)
       return
     }
     const next = [...digits]
     next[index] = only.slice(-1)
     setDigits(next)
     if (only && boxes[index + 1]) boxes[index + 1].current?.focus()
+    const joined = next.join('')
+    if (joined.length === 4) setTimeout(() => verifyWithCode(joined), 40)
   }
 
-  async function verify() {
-    const code = digits.join('')
-    if (code.length < 4) return
+  async function verifyWithCode(code) {
+    if (code.length < 4 || verifying.current || busy) return
+    verifying.current = true
     setBusy(true)
     setError('')
     try {
@@ -125,9 +155,16 @@ export function LoginScreen({ navigation, route }) {
       navigation.goBack()
     } catch (err) {
       setError(errorText(err, t))
+      setDigits(['', '', '', ''])
+      boxes[0]?.current?.focus()
     } finally {
+      verifying.current = false
       setBusy(false)
     }
+  }
+
+  async function verify() {
+    await verifyWithCode(digits.join(''))
   }
 
   const card = dark ? '#324860' : '#fff'
@@ -138,12 +175,18 @@ export function LoginScreen({ navigation, route }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: 'rgba(20,32,48,0.55)', justifyContent: 'center', paddingHorizontal: 16 }}>
-      <Pressable style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} onPress={() => navigation.goBack()} />
+      {!locked ? (
+        <Pressable style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} onPress={() => navigation.goBack()} />
+      ) : (
+        <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} />
+      )}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ backgroundColor: card, borderRadius: 28, paddingTop: 36, paddingHorizontal: 28, paddingBottom: 28, shadowColor: '#142030', shadowOpacity: 0.28, shadowRadius: 24, elevation: 8 }}>
-          <Pressable onPress={() => navigation.goBack()} hitSlop={10} style={{ position: 'absolute', top: 14, right: 14, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: '#8b97a6', fontSize: 26, lineHeight: 28 }}>×</Text>
-          </Pressable>
+          {!locked ? (
+            <Pressable onPress={() => navigation.goBack()} hitSlop={10} style={{ position: 'absolute', top: 14, right: 14, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: '#8b97a6', fontSize: 26, lineHeight: 28 }}>×</Text>
+            </Pressable>
+          ) : null}
           {step === 'phone' ? (
             <>
               <Text style={{ fontSize: 28, fontWeight: '700', color: ink, textAlign: 'center' }}>{t('loginTitle')}</Text>
@@ -212,7 +255,7 @@ export function LoginScreen({ navigation, route }) {
               <Pressable disabled={seconds > 0 || busy} onPress={resend}>
                 <Text style={{ color: muted, textAlign: 'center', marginTop: 14 }}>{seconds > 0 ? t('resendIn', { sec: seconds }) : t('resend')}</Text>
               </Pressable>
-              <Pressable onPress={() => { setStep('phone'); setDigits(['', '', '', '']); setProfile(false) }}>
+              <Pressable onPress={() => { setStep('phone'); setDigits(['', '', '', '']); setProfile(false); setError('') }}>
                 <Text style={{ color: colors.navy, textAlign: 'center', marginTop: 8, fontWeight: '700', textDecorationLine: 'underline' }}>{t('changePhone')}</Text>
               </Pressable>
             </>

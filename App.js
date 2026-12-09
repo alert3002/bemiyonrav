@@ -125,7 +125,7 @@ function Root() {
       <Stack.Screen name="Listings" component={ListingsScreen} options={{ title: t('navListings') }} />
       <Stack.Screen name="Reels" component={ReelsScreen} options={{ title: t('navReels'), headerShown: false }} />
       <Stack.Screen name="Detail" component={DetailScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false, presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
+      <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false, presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' }, gestureEnabled: false }} />
       <Stack.Screen name="Compare" component={CompareScreen} options={{ title: t('navCompare') }} />
       <Stack.Screen name="Messages" component={MessagesScreen} options={{ title: t('navMessages') }} />
       <Stack.Screen name="Post" component={PostScreen} options={{ title: t('navPost') }} />
