@@ -5,6 +5,7 @@ export const SITE = 'https://bemiyonrav.tj'
 const ACCESS = 'bemiyona_access'
 const REFRESH = 'bemiyona_refresh'
 const DEFAULT_TIMEOUT = 14000
+const UPLOAD_TIMEOUT = 120000
 
 export class ApiError extends Error {
   constructor(status, body) {
@@ -12,6 +13,14 @@ export class ApiError extends Error {
     this.status = status
     this.body = body || {}
     this.code = body?.code || body?.detail || 'error'
+  }
+}
+
+export class NetworkError extends Error {
+  constructor(message = 'network_error') {
+    super(message)
+    this.code = 'network_error'
+    this.body = { code: 'network_error' }
   }
 }
 
@@ -60,17 +69,19 @@ function skipRefresh(path) {
   return /\/auth\/(refresh|request-code|verify)\//.test(path)
 }
 
-function sendXhr(url, method, headers, body) {
+function sendXhr(url, method, headers, body, timeoutMs = UPLOAD_TIMEOUT) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open(method, url)
+    xhr.timeout = timeoutMs
     Object.entries(headers).forEach(([key, value]) => xhr.setRequestHeader(key, value))
     xhr.onload = () => resolve({
       status: xhr.status,
       ok: xhr.status >= 200 && xhr.status < 300,
       text: async () => xhr.responseText || '',
     })
-    xhr.onerror = () => reject(new TypeError('Network request failed'))
+    xhr.onerror = () => reject(new NetworkError('network_error'))
+    xhr.ontimeout = () => reject(new NetworkError('network_error'))
     xhr.send(body)
   })
 }
@@ -83,14 +94,16 @@ async function fetchWithTimeout(url, options, timeoutMs = DEFAULT_TIMEOUT) {
   try {
     return await fetch(url, controller ? { ...options, signal: controller.signal } : options)
   } catch (err) {
-    if (err?.name === 'AbortError') throw new TypeError('Network request failed')
+    if (err?.name === 'AbortError' || /network request failed/i.test(String(err?.message || ''))) {
+      throw new NetworkError('network_error')
+    }
     throw err
   } finally {
     if (timer) clearTimeout(timer)
   }
 }
 
-export async function api(path, { method = 'GET', body, form, auth = true, retry = true, timeout = DEFAULT_TIMEOUT } = {}) {
+export async function api(path, { method = 'GET', body, form, auth = true, retry = true, timeout } = {}) {
   const headers = { Accept: 'application/json' }
   const token = auth ? await AsyncStorage.getItem(ACCESS) : null
   if (token) headers.Authorization = `Bearer ${token}`
@@ -101,12 +114,19 @@ export async function api(path, { method = 'GET', body, form, auth = true, retry
     payload = JSON.stringify(body)
   }
   const url = `${SITE}${path}`
-  const res = form && (method === 'PATCH' || method === 'PUT')
-    ? await sendXhr(url, method, headers, payload)
-    : await fetchWithTimeout(url, { method, headers, body: payload }, timeout)
+  const wait = timeout ?? (form ? UPLOAD_TIMEOUT : DEFAULT_TIMEOUT)
+  let res
+  try {
+    res = form
+      ? await sendXhr(url, method, headers, payload, wait)
+      : await fetchWithTimeout(url, { method, headers, body: payload }, wait)
+  } catch (err) {
+    if (err?.code === 'network_error') throw err
+    throw new NetworkError('network_error')
+  }
   if (res.status === 401 && auth && retry && !skipRefresh(path)) {
     const ok = await refreshToken()
-    if (ok) return api(path, { method, body, form, auth, retry: false, timeout })
+    if (ok) return api(path, { method, body, form, auth, retry: false, timeout: wait })
   }
   const data = await read(res)
   if (!res.ok) throw new ApiError(res.status, data)

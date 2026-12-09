@@ -185,6 +185,7 @@ const STRINGS = {
     empty: 'Пока нет объявлений по этим условиям.',
     loading: 'Загрузка…',
     error: 'Не получилось выполнить запрос. Попробуйте ещё раз.',
+    network_error: 'Сеть слабая или оборвалась. Проверьте интернет и отправьте ещё раз.',
     notFound: 'Страница не найдена',
     back: 'Назад к списку',
     sortLabel: 'Сортировка',
@@ -656,6 +657,7 @@ const STRINGS = {
     empty: 'Бо ин шартҳо ҳоло хона нест.',
     loading: 'Бор шуда истодааст…',
     error: 'Дархост иҷро нашуд. Боз кӯшиш кунед.',
+    network_error: 'Шабака суст ё канда шуд. Интернетро санҷед ва бори дигар фиристед.',
     notFound: 'Саҳифа ёфт нашуд',
     back: 'Бозгашт ба рӯйхат',
     sortLabel: 'Ҷобаҷо',
@@ -1101,6 +1103,7 @@ const STRINGS = {
     flatWord: '公寓',
     loading: '加载中…',
     error: '出错了。请稍后再试。',
+    network_error: '网络不稳定或已断开。请检查网络后重试。',
     notFound: '未找到页面',
     backHome: '返回首页',
     myListings: '我的房源',
@@ -1455,6 +1458,9 @@ export function errorText(error, t) {
   if (code) {
     const text = t(code, error.body)
     if (text !== code) return text
+  }
+  if (/network request failed|failed to fetch|abort/i.test(String(error?.message || ''))) {
+    return t('network_error')
   }
   const detail = typeof error?.body?.detail === 'string'
     ? error.body.detail.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
