@@ -32,10 +32,16 @@ workflows:
             --create
           keychain add-certificates
           python3 scripts/attach_ios_profile.py
-      - name: Set the build number
+      - name: Set marketing version and build number
         script: |
-          cd "$CM_BUILD_DIR/ios"
-          agvtool new-version -all "$BUILD_NUMBER"
+          cd "$CM_BUILD_DIR"
+          MARKETING_VERSION=$(node -p "require('./app.json').expo.version")
+          BUILD_NO="${BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"
+          echo "CFBundleShortVersionString=$MARKETING_VERSION"
+          echo "CFBundleVersion=$BUILD_NO"
+          cd ios
+          agvtool new-marketing-version "$MARKETING_VERSION"
+          agvtool new-version -all "$BUILD_NO"
       - name: Build the App Store package
         script: |
           xcode-project build-ipa \

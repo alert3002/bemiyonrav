@@ -86,7 +86,7 @@ export function CabinetScreen({ navigation }) {
     return undefined
   }, [user, refreshTick])
   async function toStory(item) {
-    if (busyId || posting.current || activeByListing[item.id] || !coverOf(item)) return
+    if (busyId || posting.current || activeByListing[item.id] || !coverOf(item) || item.status !== 'published') return
     posting.current = true
     setBusyId(item.id)
     setStoryError('')
@@ -159,10 +159,13 @@ export function CabinetScreen({ navigation }) {
       {ads?.length === 0 ? <Text style={{ color: c.muted, marginTop: 8 }}>{t('noListings')}</Text> : null}
       {(ads || []).map((item) => {
         const locked = Boolean(activeByListing[item.id])
+        const live = item.status === 'published'
         const readyBg = dark ? '#9ec0e0' : colors.navy
         const readyInk = dark ? '#102033' : '#fff'
         const waitBg = dark ? '#243446' : '#d9e8f7'
         const waitInk = dark ? '#9ec0e0' : colors.navy
+        const mutedBg = dark ? '#243446' : '#e8edf3'
+        const mutedInk = dark ? '#8aa0b8' : '#6b7f94'
         return (
           <View key={item.id} style={{ marginTop: 10, flexDirection: 'row', gap: 12, padding: 10, borderRadius: 18, borderWidth: 1, borderColor: line, backgroundColor: card }}>
             <Pressable onPress={() => navigation.navigate(item.status === 'published' ? 'Detail' : 'Post', { id: item.id })}>
@@ -179,17 +182,18 @@ export function CabinetScreen({ navigation }) {
               <Text numberOfLines={1} style={{ color: ink, fontWeight: '600', fontSize: 13 }}>{[item.street, pick(item.district, lang)].filter(Boolean).join(' · ')}</Text>
               <Text style={{ color: c.muted, fontSize: 13, fontWeight: '600' }}>{t(`status_${item.status}`) || item.status}</Text>
               <Pressable
-                disabled={busyId === item.id || !coverOf(item) || locked}
+                disabled={busyId === item.id || !coverOf(item) || locked || !live}
                 onPress={() => toStory(item)}
-                style={{ alignSelf: 'flex-start', marginTop: 8, minHeight: 38, paddingHorizontal: 14, borderRadius: 999, backgroundColor: locked ? waitBg : readyBg, borderWidth: locked && dark ? 1 : 0, borderColor: '#3d628c', flexDirection: 'row', alignItems: 'center', gap: 7, opacity: busyId === item.id ? 0.7 : 1 }}
+                style={{ alignSelf: 'flex-start', marginTop: 8, minHeight: 38, paddingHorizontal: 14, borderRadius: 999, backgroundColor: !live ? mutedBg : locked ? waitBg : readyBg, borderWidth: (locked || !live) && dark ? 1 : 0, borderColor: '#3d628c', flexDirection: 'row', alignItems: 'center', gap: 7, opacity: busyId === item.id ? 0.7 : 1 }}
               >
-                <Icon name="camera" size={16} color={locked ? waitInk : readyInk} />
-                <Text style={{ color: locked ? waitInk : readyInk, fontWeight: '800', fontSize: 13 }}>
-                  {busyId === item.id ? t('storyUploading') : locked ? t('storyActiveWait') : t('storyFromListing')}
+                <Icon name="camera" size={16} color={!live ? mutedInk : locked ? waitInk : readyInk} />
+                <Text style={{ color: !live ? mutedInk : locked ? waitInk : readyInk, fontWeight: '800', fontSize: 13 }}>
+                  {busyId === item.id ? t('storyUploading') : !live ? t('storyNeedPublished') : locked ? t('storyActiveWait') : t('storyFromListing')}
                 </Text>
               </Pressable>
               {okId === item.id ? <Text style={{ color: dark ? '#9ed8c4' : '#1d7a4a', fontWeight: '700', fontSize: 12, marginTop: 4 }}>{t('storyAdded')}</Text> : null}
-              {locked ? <Text style={{ color: dark ? '#9ec0e0' : '#5b7fa3', fontWeight: '700', fontSize: 12, marginTop: 4 }}>{t('storyActiveHint')}</Text> : null}
+              {!live ? <Text style={{ color: dark ? '#9ec0e0' : '#5b7fa3', fontWeight: '700', fontSize: 12, marginTop: 4 }}>{t('storyNeedPublishedHint')}</Text> : null}
+              {live && locked ? <Text style={{ color: dark ? '#9ec0e0' : '#5b7fa3', fontWeight: '700', fontSize: 12, marginTop: 4 }}>{t('storyActiveHint')}</Text> : null}
             </View>
           </View>
         )
@@ -781,7 +785,7 @@ export function AboutScreen() {
     <Screen>
       <Text style={{ fontSize: 28, fontWeight: '700', color: ink }}>{t('brand')}</Text>
       <Text style={{ color: ink, marginVertical: 10, lineHeight: 22 }}>{t('aboutText')}</Text>
-      <Text style={{ color: c.muted }}>{t('aboutVersion', { version: '1.0' })}</Text>
+      <Text style={{ color: c.muted }}>{t('aboutVersion', { version: '1.0.2' })}</Text>
       <Pressable onPress={() => Linking.openURL('https://bemiyonrav.tj/privacy')} style={{ marginTop: 16 }}>
         <Text style={{ color: colors.navy, fontWeight: '700', textDecorationLine: 'underline' }}>{t('privacy')}</Text>
       </Pressable>

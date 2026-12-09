@@ -530,7 +530,10 @@ export function HomeScreen({ navigation }) {
               <Pressable
                 onPress={() => {
                   setQuickOpen(false)
-                  navigation.navigate(user?.can_post ? 'Post' : (user ? 'Tariffs' : 'Login'), user ? undefined : { after: 'Add' })
+                  navigation.navigate(
+                    user?.can_post ? 'Post' : (user ? 'Tariffs' : 'Login'),
+                    user?.can_post ? { wizard: true } : (user ? undefined : { after: 'Add' }),
+                  )
                 }}
                 style={{ minHeight: 56, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' }}
               >

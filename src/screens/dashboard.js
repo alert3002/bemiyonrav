@@ -36,25 +36,99 @@ export function DashboardScreen({ navigation }) {
 }
 
 const STATUS_KEYS = ['', 'pending', 'published', 'rejected', 'expired', 'archived', 'draft']
+const LIST_PAGE = 25
 
 export function DashListingsScreen({ navigation }) {
   const { lang } = useI18n()
-  const s = (key) => dashText(lang, key)
+  const s = (key, vars) => dashText(lang, key, vars)
   const [status, setStatus] = useState('pending')
   const [q, setQ] = useState('')
   const [query, setQuery] = useState('')
   const [somonUrl, setSomonUrl] = useState('')
   const [note, setNote] = useState('')
   const [rows, setRows] = useState([])
+  const [selected, setSelected] = useState({})
+  const [page, setPage] = useState(1)
+  const [bulkStatus, setBulkStatus] = useState('published')
+  const [bulkReason, setBulkReason] = useState('')
+  const [bulkBusy, setBulkBusy] = useState(false)
   function load() {
     const search = new URLSearchParams()
     if (status) search.set('status', status)
     if (query) search.set('q', query)
-    api(`/api/manage/listings/?${search}`).then(setRows).catch(() => setRows([]))
+    api(`/api/manage/listings/?${search}`)
+      .then((data) => {
+        setRows(data)
+        setSelected({})
+        setPage(1)
+      })
+      .catch(() => setRows([]))
   }
   const refreshTick = useRefreshTick()
   useEffect(load, [status, query, refreshTick])
   const list = Array.isArray(rows) ? rows : (rows.results || [])
+  const pages = Math.max(1, Math.ceil(list.length / LIST_PAGE))
+  const safePage = Math.min(page, pages)
+  const pageRows = list.slice((safePage - 1) * LIST_PAGE, safePage * LIST_PAGE)
+  const picked = Object.keys(selected).filter((id) => selected[id]).map(Number)
+  const pageAllOn = pageRows.length > 0 && pageRows.every((item) => selected[item.id])
+  const allOn = list.length > 0 && list.every((item) => selected[item.id])
+
+  function toggleOne(id) {
+    setSelected((current) => ({ ...current, [id]: !current[id] }))
+  }
+  function togglePage() {
+    setSelected((current) => {
+      const next = { ...current }
+      pageRows.forEach((item) => { next[item.id] = !pageAllOn })
+      return next
+    })
+  }
+  function toggleAll() {
+    if (allOn) {
+      setSelected({})
+      return
+    }
+    const next = {}
+    list.forEach((item) => { next[item.id] = true })
+    setSelected(next)
+  }
+
+  async function applyBulk(scope) {
+    if (scope === 'selected' && !picked.length) {
+      setNote(s('bulkNeedSelect'))
+      return
+    }
+    if (bulkStatus === 'rejected' && !bulkReason.trim()) {
+      setNote(s('rejectWhy'))
+      return
+    }
+    setBulkBusy(true)
+    setNote('')
+    try {
+      const body = scope === 'all'
+        ? {
+          all: true,
+          status: bulkStatus,
+          reason: bulkReason,
+          ...(status ? { filter_status: status } : {}),
+          ...(query ? { q: query } : {}),
+        }
+        : { ids: picked, status: bulkStatus, reason: bulkReason }
+      const result = await api('/api/manage/listings/bulk/', { method: 'POST', body })
+      const fail = (result.failed || []).length
+      setNote(fail
+        ? `${s('bulkDone', { n: result.ok })} · ${s('bulkFailed', { n: fail })}`
+        : s('bulkDone', { n: result.ok }))
+      setSelected({})
+      load()
+    } catch (err) {
+      setNote(err.code === 'reason_required' ? s('rejectWhy') : (err.code || s('error')))
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
   return (
     <Screen scroll>
       <Field label={s('somonLink')} value={somonUrl} onChangeText={setSomonUrl} placeholder="https://somon.tj/adv/..." />
@@ -71,19 +145,49 @@ export function DashListingsScreen({ navigation }) {
       {note ? <Text style={{ color: colors.muted, marginTop: 6 }}>{note}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 10 }}>
         {STATUS_KEYS.map((key) => (
-          <Pressable key={key || 'all'} onPress={() => setStatus(key)} style={{ borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: status === key ? colors.navy : '#fff' }}>
+          <Pressable key={key || 'all'} onPress={() => { setStatus(key); setSelected({}); setPage(1) }} style={{ borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: status === key ? colors.navy : '#fff' }}>
             <Text style={{ color: status === key ? '#fff' : colors.navy, fontWeight: '700' }}>{key ? s(key) : s('allStatuses')}</Text>
           </Pressable>
         ))}
       </View>
       <Field value={q} onChangeText={setQ} placeholder={s('searchPlace')} />
       <Btn ghost title={s('show')} onPress={() => setQuery(q)} />
-      {list.map((item) => (
-        <Pressable key={item.id} onPress={() => navigation.navigate('DashListing', { id: item.id })} style={{ backgroundColor: '#fff', borderRadius: 16, padding: 12, marginBottom: 8 }}>
-          <Text style={{ fontWeight: '700', color: colors.ink }}>#{item.id} {item.street}</Text>
-          <Text>{money(item.price)} · {s(item.status)} · {item.owner?.phone_display || ''}</Text>
+      <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 12, marginTop: 10, gap: 8 }}>
+        <Pressable onPress={toggleAll} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ width: 20, height: 20, borderRadius: 4, borderWidth: 1.5, borderColor: colors.navy, backgroundColor: allOn ? colors.navy : 'transparent' }} />
+          <Text style={{ color: colors.navy, fontWeight: '700' }}>{s('bulkSelectAll')} ({list.length})</Text>
         </Pressable>
+        <Btn ghost title={pageAllOn ? s('bulkClearPage') : s('bulkSelectPage')} onPress={togglePage} />
+        <Text style={{ color: colors.muted, fontWeight: '600' }}>{s('bulkPicked', { n: picked.length })}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {['published', 'pending', 'rejected', 'archived', 'expired', 'draft'].map((key) => (
+            <Pressable key={key} onPress={() => setBulkStatus(key)} style={{ borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: bulkStatus === key ? colors.navy : '#eef2f6' }}>
+              <Text style={{ color: bulkStatus === key ? '#fff' : colors.navy, fontWeight: '700', fontSize: 12 }}>{s(key)}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {bulkStatus === 'rejected' ? <Field label={s('rejectWhy')} value={bulkReason} onChangeText={setBulkReason} /> : null}
+        <Btn title={bulkBusy ? s('loading') : s('bulkApplySelected')} disabled={bulkBusy || !picked.length} onPress={() => applyBulk('selected')} />
+        <Btn ghost title={s('bulkApplyFilter')} disabled={bulkBusy || !list.length} onPress={() => applyBulk('all')} />
+      </View>
+      {pageRows.map((item) => (
+        <View key={item.id} style={{ backgroundColor: selected[item.id] ? '#e8f0f8' : '#fff', borderRadius: 16, padding: 12, marginBottom: 8, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+          <Pressable onPress={() => toggleOne(item.id)} hitSlop={8}>
+            <View style={{ width: 22, height: 22, borderRadius: 4, borderWidth: 1.5, borderColor: colors.navy, backgroundColor: selected[item.id] ? colors.navy : 'transparent' }} />
+          </Pressable>
+          <Pressable style={{ flex: 1 }} onPress={() => navigation.navigate('DashListing', { id: item.id })}>
+            <Text style={{ fontWeight: '700', color: colors.ink }}>#{item.id} {item.street}</Text>
+            <Text>{money(item.price)} · {s(item.status)} · {item.owner?.phone_display || ''}</Text>
+          </Pressable>
+        </View>
       ))}
+      {list.length > LIST_PAGE ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 8 }}>
+          <Btn ghost title={s('pagePrev')} disabled={safePage <= 1} onPress={() => setPage((n) => Math.max(1, n - 1))} />
+          <Text style={{ color: colors.navy, fontWeight: '700' }}>{s('pageOf', { n: safePage, total: pages })}</Text>
+          <Btn ghost title={s('pageNext')} disabled={safePage >= pages} onPress={() => setPage((n) => Math.min(pages, n + 1))} />
+        </View>
+      ) : null}
     </Screen>
   )
 }
@@ -356,6 +460,8 @@ export function DashSettingsScreen() {
   const [phone, setPhone] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
   const [telegram, setTelegram] = useState('')
+  const [minVersion, setMinVersion] = useState('1.0.0')
+  const [latestVersion, setLatestVersion] = useState('1.0.0')
   const [message, setMessage] = useState('')
   const refreshTick = useRefreshTick()
   useEffect(() => {
@@ -363,6 +469,8 @@ export function DashSettingsScreen() {
       setPhone(data.support_phone_display || '')
       setWhatsapp(data.support_whatsapp || '')
       setTelegram(data.support_telegram || '')
+      setMinVersion(data.app_min_version || '1.0.0')
+      setLatestVersion(data.app_latest_version || '1.0.0')
     }).catch(() => {})
   }, [refreshTick])
   return (
@@ -370,13 +478,21 @@ export function DashSettingsScreen() {
       <Field label={s('supportPhone')} value={phone} onChangeText={setPhone} />
       <Field label={s('supportWhatsapp')} value={whatsapp} onChangeText={setWhatsapp} />
       <Field label={s('supportTelegram')} value={telegram} onChangeText={setTelegram} />
+      <Field label={s('appMinVersion')} value={minVersion} onChangeText={setMinVersion} />
+      <Field label={s('appLatestVersion')} value={latestVersion} onChangeText={setLatestVersion} />
       {message ? <Text>{message}</Text> : null}
       <Btn
         title={s('save')}
         onPress={async () => {
           await api('/api/manage/settings/', {
             method: 'PATCH',
-            body: { support_phone: phone, support_whatsapp: whatsapp, support_telegram: telegram },
+            body: {
+              support_phone: phone,
+              support_whatsapp: whatsapp,
+              support_telegram: telegram,
+              app_min_version: minVersion,
+              app_latest_version: latestVersion,
+            },
           })
           setMessage(s('saved'))
         }}

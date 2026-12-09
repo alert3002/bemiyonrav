@@ -25,9 +25,22 @@ const PACK = {
     hide: 'Скрыть', show: 'Показать', dictHint: 'Здесь пункты выпадающих списков объявления. Этаж и этажность дома собственник выбирает числами.',
     addedShort: 'Добавлено', roomCount: 'Число комнат', add: 'Добавить', supportPhone: 'Телефон поддержки',
     supportWhatsapp: 'WhatsApp бот / номер', supportTelegram: 'Telegram бот (@username)',
+    appMinVersion: 'Мин. версия приложения', appLatestVersion: 'Последняя версия в магазине',
     suggestHint: 'Сообщения клиентов со страницы «Предложение» на сайте.', updated: 'Обновлено', newOnes: 'Новые',
     readOnes: 'Прочитанные', closedOnes: 'Закрытые', all: 'Все', emptyList: 'Список пуст.', read: 'Прочитано',
     close: 'Закрыть', backNew: 'Вернуть в новые',
+    bulkSelectAll: 'Выбрать все',
+    bulkSelectPage: 'Страница',
+    bulkClearPage: 'Снять со страницы',
+    bulkPicked: 'Выбрано: {n}',
+    bulkApplySelected: 'Сменить у выбранных',
+    bulkApplyFilter: 'Сменить у всех по фильтру',
+    bulkNeedSelect: 'Сначала отметьте объявления.',
+    bulkDone: 'Обновлено: {n}',
+    bulkFailed: 'не удалось: {n}',
+    pagePrev: 'Назад',
+    pageNext: 'Вперёд',
+    pageOf: 'Стр. {n} из {total}',
     draft: 'Черновик', published: 'Опубликовано', rejected: 'Отклонено', expired: 'Истекло', archived: 'Архив',
     free: 'Бесплатно', unpaid: 'Ждёт оплату', paid: 'Оплачено',
     chief_admin: 'Главный администратор', admin: 'Администратор', moderator: 'Модератор', owner: 'Собственник', client: 'Клиент', agency: 'Агентство',
@@ -63,9 +76,22 @@ const PACK = {
     hide: 'Пинҳон', show: 'Нишон додан', dictHint: 'Ин ҷо бандҳои рӯйхати эълон аст. Ошёна ва шумораи ошёнаи хонаро соҳиб бо рақам интихоб мекунад.',
     addedShort: 'Илова шуд', roomCount: 'Шумораи ҳуҷра', add: 'Илова', supportPhone: 'Телефони дастгирӣ',
     supportWhatsapp: 'WhatsApp бот / рақам', supportTelegram: 'Telegram бот (@username)',
+    appMinVersion: 'Мин. версияи барнома', appLatestVersion: 'Версияи охирин дар мағоза',
     suggestHint: 'Паёмҳои мизоҷ аз саҳифаи «Пешниҳод».', updated: 'Нав шуд', newOnes: 'Нав',
     readOnes: 'Хондашуда', closedOnes: 'Пӯшида', all: 'Ҳама', emptyList: 'Рӯйхат холӣ аст.', read: 'Хонда шуд',
     close: 'Пӯшидан', backNew: 'Ба нав баргардондан',
+    bulkSelectAll: 'Ҳамаро интихоб',
+    bulkSelectPage: 'Саҳифа',
+    bulkClearPage: 'Аз саҳифа бардоштан',
+    bulkPicked: 'Интихоб: {n}',
+    bulkApplySelected: 'Статуси интихобшудаҳо',
+    bulkApplyFilter: 'Статуси ҳама бо филтр',
+    bulkNeedSelect: 'Аввал эълонҳоро қайд кунед.',
+    bulkDone: 'Нав шуд: {n}',
+    bulkFailed: 'нашуд: {n}',
+    pagePrev: 'Қафо',
+    pageNext: 'Пеш',
+    pageOf: 'Стр. {n} аз {total}',
     draft: 'Сиёҳнавис', published: 'Нашр шуд', rejected: 'Рад шуд', expired: 'Муҳлаташ гузашт', archived: 'Бойгонӣ',
     free: 'Ройгон', unpaid: 'Пардохтро интизор', paid: 'Пардохт шуд',
     chief_admin: 'Сармудир', admin: 'Мудир', moderator: 'Модератор', owner: 'Соҳибхона', client: 'Мизоҷ', agency: 'Агентство',
@@ -101,9 +127,22 @@ const PACK = {
     hide: '隐藏', show: '显示', dictHint: '这里是房源下拉项。楼层和总楼层由房东填写数字。',
     addedShort: '已添加', roomCount: '房间数', add: '添加', supportPhone: '客服电话',
     supportWhatsapp: 'WhatsApp 机器人/号码', supportTelegram: 'Telegram 机器人 (@username)',
+    appMinVersion: '最低应用版本', appLatestVersion: '商店最新版本',
     suggestHint: '来自网站「建议」页的客户留言。', updated: '已更新', newOnes: '新的',
     readOnes: '已读', closedOnes: '已关闭', all: '全部', emptyList: '列表是空的。', read: '标为已读',
     close: '关闭', backNew: '退回新的',
+    bulkSelectAll: '全选',
+    bulkSelectPage: '本页',
+    bulkClearPage: '取消本页',
+    bulkPicked: '已选：{n}',
+    bulkApplySelected: '更改所选状态',
+    bulkApplyFilter: '更改筛选全部',
+    bulkNeedSelect: '请先勾选房源。',
+    bulkDone: '已更新：{n}',
+    bulkFailed: '失败：{n}',
+    pagePrev: '上一页',
+    pageNext: '下一页',
+    pageOf: '第 {n} / {total} 页',
     draft: '草稿', published: '已发布', rejected: '已拒绝', expired: '已过期', archived: '归档',
     free: '免费', unpaid: '待付款', paid: '已付款',
     chief_admin: '总管理员', admin: '管理员', moderator: '审核员', owner: '房东', client: '客户', agency: '中介',
@@ -115,6 +154,12 @@ const PACK = {
   },
 }
 
-export function dashText(lang, key) {
-  return (PACK[lang] || PACK.ru)[key] || PACK.ru[key] || key
+export function dashText(lang, key, vars) {
+  let text = (PACK[lang] || PACK.ru)[key] || PACK.ru[key] || key
+  if (vars && typeof text === 'string') {
+    Object.entries(vars).forEach(([name, value]) => {
+      text = text.split(`{${name}}`).join(String(value))
+    })
+  }
+  return text
 }

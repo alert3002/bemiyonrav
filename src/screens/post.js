@@ -42,6 +42,7 @@ map.on('click', (event) => window.ReactNativeWebView.postMessage(JSON.stringify(
 
 export function PostScreen({ navigation, route }) {
   const editId = route.params?.id
+  const wizard = Boolean(route.params?.wizard)
   const { t, lang } = useI18n()
   const { user } = useAuth()
   const c = useColors()
@@ -65,6 +66,7 @@ export function PostScreen({ navigation, route }) {
   const [geoNote, setGeoNote] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
   const [step, setStep] = useState(0)
   const refreshTick = useRefreshTick()
   const { refreshControl } = usePullControl()
@@ -234,14 +236,27 @@ export function PostScreen({ navigation, route }) {
     setBusy(true)
     setError('')
     try {
-      if (editId) await api(`/api/me/listings/${editId}/`, { method: 'PATCH', form: data })
-      else await api('/api/me/listings/', { method: 'POST', form: data })
-      navigation.goBack()
+      const saved = editId
+        ? await api(`/api/me/listings/${editId}/`, { method: 'PATCH', form: data })
+        : await api('/api/me/listings/', { method: 'POST', form: data })
+      const price = Number(saved?.plan_detail?.price || 0)
+      const code = saved?.plan_detail?.code
+      if (saved?.payment_status === 'unpaid' && price > 0 && code) {
+        navigation.replace('Tariffs', { role: 'owner', pay: code })
+        return
+      }
+      setDone(true)
     } catch (err) {
       setError(errorText(err, t))
     } finally {
       setBusy(false)
     }
+  }
+
+  function finishDone() {
+    setDone(false)
+    if (navigation.canGoBack()) navigation.goBack()
+    else navigation.navigate('Listings')
   }
 
   function Heading({ children }) {
@@ -590,26 +605,57 @@ export function PostScreen({ navigation, route }) {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.paper }} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 14 }} keyboardShouldPersistTaps="handled" refreshControl={refreshControl}>
-      <View style={{ gap: 8 }}>
-        <Text style={{ color: c.muted, fontWeight: '700', fontSize: 13 }}>{t('wizardStep', { n: step + 1, total: steps.length })}</Text>
-        <View style={{ height: 6, borderRadius: 99, backgroundColor: dark ? '#324860' : '#e7eef6', overflow: 'hidden' }}>
-          <View style={{ width: `${progress}%`, height: '100%', backgroundColor: colors.navy }} />
-        </View>
-      </View>
-      <Heading>{current.ask}</Heading>
-      {current.body}
-      {error ? <Text style={{ color: colors.bad }}>{error}</Text> : null}
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-        {step > 0 ? (
-          <View style={{ flex: 1 }}>
-            <Btn ghost title={t('wizardBack')} onPress={() => { setError(''); setMissing(''); setStep((value) => Math.max(0, value - 1)) }} />
+    <>
+      <ScrollView style={{ flex: 1, backgroundColor: c.paper }} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 14 }} keyboardShouldPersistTaps="handled" refreshControl={refreshControl}>
+        {wizard ? (
+          <>
+            <View style={{ gap: 8 }}>
+              <Text style={{ color: c.muted, fontWeight: '700', fontSize: 13 }}>{t('wizardStep', { n: step + 1, total: steps.length })}</Text>
+              <View style={{ height: 6, borderRadius: 99, backgroundColor: dark ? '#324860' : '#e7eef6', overflow: 'hidden' }}>
+                <View style={{ width: `${progress}%`, height: '100%', backgroundColor: colors.navy }} />
+              </View>
+            </View>
+            <Heading>{current.ask}</Heading>
+            {current.body}
+            {error ? <Text style={{ color: colors.bad }}>{error}</Text> : null}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+              {step > 0 ? (
+                <View style={{ flex: 1 }}>
+                  <Btn ghost title={t('wizardBack')} onPress={() => { setError(''); setMissing(''); setStep((value) => Math.max(0, value - 1)) }} />
+                </View>
+              ) : null}
+              <View style={{ flex: 1 }}>
+                <Btn title={busy ? t('loading') : (last ? t('sendReview') : t('wizardNext'))} disabled={busy} onPress={goNext} />
+              </View>
+            </View>
+          </>
+        ) : (
+          <>
+            {steps.map((item) => (
+              <View key={item.id} style={{ gap: 10, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: dark ? '#324860' : '#e7eef6' }}>
+                <Heading>{item.ask}</Heading>
+                {item.body}
+              </View>
+            ))}
+            {error ? <Text style={{ color: colors.bad }}>{error}</Text> : null}
+            <Btn title={busy ? t('loading') : (editId ? t('saveChanges') : t('sendReview'))} disabled={busy} onPress={submit} />
+          </>
+        )}
+      </ScrollView>
+      <Modal visible={done} transparent animationType="fade" onRequestClose={finishDone}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(20,32,48,0.5)', justifyContent: 'center', padding: 22 }}>
+          <View style={{ backgroundColor: dark ? '#1b2836' : '#fff', borderRadius: 28, padding: 28, alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: dark ? '#243446' : '#e8f0f8', alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="check" size={30} color={colors.navy} />
+            </View>
+            <Text style={{ color: dark ? '#fff' : colors.navy, fontSize: 22, fontWeight: '800', textAlign: 'center' }}>{t('postPendingTitle')}</Text>
+            <Text style={{ color: c.muted, fontSize: 15, fontWeight: '600', lineHeight: 22, textAlign: 'center' }}>{t('postPendingText')}</Text>
+            <View style={{ alignSelf: 'stretch', marginTop: 8 }}>
+              <Btn title={t('postPendingOk')} onPress={finishDone} />
+            </View>
           </View>
-        ) : null}
-        <View style={{ flex: 1 }}>
-          <Btn title={busy ? t('loading') : (last ? t('sendReview') : t('wizardNext'))} disabled={busy} onPress={goNext} />
         </View>
-      </View>
-    </ScrollView>
+      </Modal>
+    </>
   )
 }

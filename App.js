@@ -24,6 +24,7 @@ import { MessagesScreen } from './src/screens/messages'
 import { PayResultScreen, TariffsScreen } from './src/screens/money'
 import { SuggestScreen } from './src/screens/suggest'
 import { DashboardScreen, DashDictsScreen, DashGeoScreen, DashListingScreen, DashListingsScreen, DashSettingsScreen, DashSuggestionsScreen, DashTariffsScreen, DashUsersScreen } from './src/screens/dashboard'
+import { UpdateGate } from './src/update'
 
 const Stack = createNativeStackNavigator()
 const Tab = createBottomTabNavigator()
@@ -203,6 +204,7 @@ export default function App() {
               <ThemeBar />
               <OfflineBanner />
               <PushBootstrap navigationRef={navigationRef} />
+              <UpdateGate />
               <Root />
             </NavigationContainer>
             </MenuProvider>
