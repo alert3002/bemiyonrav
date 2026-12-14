@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useEffect, useRef, useState } from 'react'
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
@@ -30,9 +31,10 @@ export function LoginScreen({ navigation, route }) {
   const [busy, setBusy] = useState(false)
   const boxes = [useRef(null), useRef(null), useRef(null), useRef(null)]
   const verifying = useRef(false)
+  const verified = useRef(false)
   const phone = `+992${local}`
   const shownPhone = `+992 ${formatLocal(local)}`.trim()
-  const locked = step === 'code'
+  const locked = step === 'code' && !verified.current
 
   useEffect(() => {
     if (seconds <= 0) return undefined
@@ -40,19 +42,14 @@ export function LoginScreen({ navigation, route }) {
     return () => clearTimeout(timer)
   }, [seconds])
 
-  useEffect(() => {
-    const sub = navigation.addListener('beforeRemove', (event) => {
-      if (!locked) return
-      event.preventDefault()
-    })
-    return sub
-  }, [navigation, locked])
-
+  // Do NOT use beforeRemove.preventDefault here: it blocks goBack after a
+  // successful verify and leaves the OTP modal stuck on top of a logged-in app.
+  // gestureEnabled is already false on this screen; only trap Android back.
   useEffect(() => {
     if (!locked) return undefined
     const sub = BackHandler.addEventListener('hardwareBackPress', () => true)
     return () => sub.remove()
-  }, [locked])
+  }, [locked, step])
 
   async function requestCode() {
     if (local.length < 9) {
@@ -123,43 +120,49 @@ export function LoginScreen({ navigation, route }) {
     if (joined.length === 4) setTimeout(() => verifyWithCode(joined), 40)
   }
 
+  function leaveAfterLogin(after, user) {
+    if (after === 'Cabinet') {
+      navigation.navigate('Tabs', { screen: 'Cabinet' })
+      return
+    }
+    if (after === 'Add') {
+      const dest = user?.can_post ? 'Post' : 'Tariffs'
+      if (navigation.canGoBack()) navigation.goBack()
+      setTimeout(() => navigation.navigate(dest), 40)
+      return
+    }
+    if (after === 'Notifications') {
+      if (navigation.canGoBack()) navigation.goBack()
+      setTimeout(() => navigation.navigate('Notifications'), 40)
+      return
+    }
+    if (navigation.canGoBack()) navigation.goBack()
+    else navigation.navigate('Tabs')
+  }
+
   async function verifyWithCode(code) {
-    if (code.length < 4 || verifying.current || busy) return
+    if (code.length < 4 || verifying.current || verified.current || busy) return
     verifying.current = true
     setBusy(true)
     setError('')
     try {
+      const promo = (await AsyncStorage.getItem('bm_promo').catch(() => '')) || ''
       const data = await api('/api/auth/verify/', {
         method: 'POST',
         auth: false,
-        body: { phone, code, role: isNew ? role : undefined },
+        body: { phone, code, role: isNew ? role : undefined, promo_code: promo || undefined },
       })
+      verified.current = true
+      setStep('done')
       await saveSession(data)
       setUser(data.user)
-      const after = route.params?.after
-      if (after === 'Cabinet') {
-        navigation.navigate('Tabs', { screen: 'Cabinet' })
-        return
-      }
-      if (after === 'Add') {
-        const dest = data.user?.can_post ? 'Post' : 'Tariffs'
-        navigation.goBack()
-        setTimeout(() => navigation.navigate(dest), 40)
-        return
-      }
-      if (after === 'Notifications') {
-        navigation.goBack()
-        setTimeout(() => navigation.navigate('Notifications'), 40)
-        return
-      }
-      navigation.goBack()
+      leaveAfterLogin(route.params?.after, data.user)
     } catch (err) {
+      verifying.current = false
+      setBusy(false)
       setError(errorText(err, t))
       setDigits(['', '', '', ''])
       boxes[0]?.current?.focus()
-    } finally {
-      verifying.current = false
-      setBusy(false)
     }
   }
 
@@ -255,7 +258,14 @@ export function LoginScreen({ navigation, route }) {
               <Pressable disabled={seconds > 0 || busy} onPress={resend}>
                 <Text style={{ color: muted, textAlign: 'center', marginTop: 14 }}>{seconds > 0 ? t('resendIn', { sec: seconds }) : t('resend')}</Text>
               </Pressable>
-              <Pressable onPress={() => { setStep('phone'); setDigits(['', '', '', '']); setProfile(false); setError('') }}>
+              <Pressable onPress={() => {
+                verified.current = false
+                verifying.current = false
+                setStep('phone')
+                setDigits(['', '', '', ''])
+                setProfile(false)
+                setError('')
+              }}>
                 <Text style={{ color: colors.navy, textAlign: 'center', marginTop: 8, fontWeight: '700', textDecorationLine: 'underline' }}>{t('changePhone')}</Text>
               </Pressable>
             </>

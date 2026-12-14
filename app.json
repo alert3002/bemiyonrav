@@ -3,7 +3,7 @@
     "name": "БеМиёнрав",
     "slug": "bemiyona",
     "scheme": "bemiyona",
-    "version": "1.0.2",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -19,6 +19,7 @@
     },
     "android": {
       "package": "tj.bemiyonrav.app",
+      "versionCode": 7,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#1F3B5C",

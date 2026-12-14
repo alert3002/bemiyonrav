@@ -56,7 +56,7 @@ export function Btn({ title, onPress, ghost, disabled }) {
   )
 }
 
-export function Field({ label, value, onChangeText, placeholder, keyboardType, multiline }) {
+export function Field({ label, value, onChangeText, placeholder, keyboardType, multiline, onBlur, autoCapitalize }) {
   return (
     <View style={styles.field}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
@@ -67,6 +67,8 @@ export function Field({ label, value, onChangeText, placeholder, keyboardType, m
         placeholderTextColor="#8aa0b8"
         keyboardType={keyboardType}
         multiline={multiline}
+        onBlur={onBlur}
+        autoCapitalize={autoCapitalize}
         style={[styles.input, multiline && styles.area]}
       />
     </View>

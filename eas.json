@@ -12,8 +12,15 @@
     },
     "aab": {
       "distribution": "store",
+      "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
+      }
+    },
+    "ios": {
+      "distribution": "store",
+      "ios": {
+        "resourceClass": "m-medium"
       }
     }
   }

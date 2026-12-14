@@ -320,7 +320,7 @@ export function MyListingsScreen({ navigation }) {
   )
 }
 
-export function WalletScreen() {
+export function WalletScreen({ route, navigation }) {
   const { t } = useI18n()
   const { setUser } = useAuth()
   const c = useColors()
@@ -328,18 +328,130 @@ export function WalletScreen() {
   const ink = dark ? '#e8eef5' : '#1b2a3a'
   const card = dark ? '#324860' : '#fff'
   const line = dark ? '#4a6278' : c.line
+  const tariffCode = route?.params?.tariff || ''
+  const tariffAudience = route?.params?.audience || ''
   const [balance, setBalance] = useState(0)
-  const [amount, setAmount] = useState('')
+  const [amount, setAmount] = useState(() => String(route?.params?.amount || ''))
+  const [promo, setPromo] = useState('')
+  const [promoNote, setPromoNote] = useState('')
+  const [promoOk, setPromoOk] = useState(false)
   const [method, setMethod] = useState('amonat')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const refreshTick = useRefreshTick()
+  useEffect(() => {
+    if (route?.params?.amount) setAmount(String(route.params.amount))
+  }, [route?.params?.amount])
+  useEffect(() => {
+    AsyncStorage.getItem('bm_promo').then((value) => {
+      if (value) setPromo(String(value).toUpperCase())
+    }).catch(() => {})
+  }, [])
   useEffect(() => {
     api('/api/me/wallet/').then((next) => {
       setBalance(next.balance)
       setUser((current) => (current ? { ...current, balance: next.balance } : current))
     }).catch((err) => setError(errorText(err, t)))
   }, [refreshTick])
+  function formatPromoNote(row) {
+    if (row.reason === 'amount_not_tariff' || row.reason === 'wrong_tariff') {
+      return t('promoNoHelp')
+    }
+    const parts = []
+    if (row.accepted) parts.push(t('promoAccepted'))
+    const offers = Array.isArray(row.offers) ? row.offers : []
+    if (row.reason === 'overview' && offers.length) {
+      parts.push(t('promoOverview'))
+      offers.forEach((offer) => {
+        if (offer.audience === 'owner') {
+          parts.push(t('promoOwnerOffer', {
+            name: offer.name,
+            price: offer.price,
+            before: offer.duration_days_before ?? '—',
+            after: offer.duration_days_after ?? '—',
+          }))
+        } else {
+          parts.push(t('promoClientOffer', {
+            price: offer.price,
+            before: offer.phone_limit_before ?? '—',
+            after: offer.phone_limit_after ?? '—',
+          }))
+        }
+      })
+      return parts.filter(Boolean).join(' ')
+    }
+    const before = row.phone_limit_before
+    const after = row.phone_limit_after
+    const daysBefore = row.duration_days_before
+    const daysAfter = row.duration_days_after
+    const name = row.tariff_before?.name || tariffCode || ''
+    const price = row.pay || row.amount_after || amount
+    const isOwner = (row.audience || tariffAudience) === 'owner'
+    if (isOwner && name && daysBefore != null && daysAfter != null && Number(daysBefore) !== Number(daysAfter)) {
+      parts.push(t('promoDaysDiff', { name, price, before: daysBefore, after: daysAfter }))
+    } else if (isOwner && name && (daysBefore != null || daysAfter != null)) {
+      parts.push(t('promoDaysSame', { name, days: daysAfter ?? daysBefore }))
+    } else if (name && before != null && after != null && Number(before) !== Number(after)) {
+      parts.push(t('promoTariffDiff', { name, price, before, after }))
+    } else if (name && (before != null || after != null)) {
+      parts.push(t('promoTariffSame', { name, price, limit: after ?? before }))
+    } else if (offers.length) {
+      parts.push(t('promoOverview'))
+      offers.forEach((offer) => {
+        if (offer.audience === 'owner') {
+          parts.push(t('promoOwnerOffer', {
+            name: offer.name,
+            price: offer.price,
+            before: offer.duration_days_before ?? '—',
+            after: offer.duration_days_after ?? '—',
+          }))
+        } else {
+          parts.push(t('promoClientOffer', {
+            price: offer.price,
+            before: offer.phone_limit_before ?? '—',
+            after: offer.phone_limit_after ?? '—',
+          }))
+        }
+      })
+    }
+    return parts.filter(Boolean).join(' ')
+  }
+  async function applyPromo() {
+    const code = promo.trim()
+    if (!code) {
+      setPromoNote('')
+      setPromoOk(false)
+      return
+    }
+    const number = Number(amount)
+    try {
+      const row = await api('/api/me/wallet/promo/', {
+        method: 'POST',
+        body: {
+          amount: Number.isFinite(number) && number > 0 ? number : undefined,
+          promo_code: code,
+          tariff: tariffCode || undefined,
+          audience: tariffAudience || undefined,
+        },
+      })
+      const ok = !!row.accepted && row.reason !== 'amount_not_tariff' && row.reason !== 'wrong_tariff'
+      setPromoOk(ok)
+      setPromoNote(formatPromoNote(row))
+      AsyncStorage.setItem('bm_promo', code.toUpperCase()).catch(() => {})
+    } catch (err) {
+      setPromoOk(false)
+      setPromoNote(errorText(err, t))
+    }
+  }
+  useEffect(() => {
+    if (!promo.trim()) {
+      setPromoNote('')
+      setPromoOk(false)
+      return undefined
+    }
+    const timer = setTimeout(() => { applyPromo() }, 400)
+    return () => clearTimeout(timer)
+  }, [promo, amount, tariffCode, tariffAudience])
   async function pay() {
     const number = Number(amount)
     if (number < 2) { setError(t('pay_min')); return }
@@ -347,8 +459,22 @@ export function WalletScreen() {
     setBusy(true)
     setError('')
     try {
-      const row = await api('/api/me/wallet/topup/', { method: 'POST', body: { amount: number, payment_method: method } })
+      const row = tariffCode
+        ? await api('/api/payments/tariff/', {
+          method: 'POST',
+          body: {
+            audience: tariffAudience || 'client',
+            code: tariffCode,
+            payment_method: method,
+            promo_code: promo.trim(),
+          },
+        })
+        : await api('/api/me/wallet/topup/', {
+          method: 'POST',
+          body: { amount: number, payment_method: method, promo_code: promo.trim() },
+        })
       if (row.payment_link) await Linking.openURL(row.payment_link)
+      else if (row.order_id) navigation.navigate('PayResult', { orderId: row.order_id })
       else setError(t('pay_failed'))
     } catch (err) {
       setError(errorText(err, t))
@@ -359,8 +485,15 @@ export function WalletScreen() {
   return (
     <Screen scroll>
       <Text style={{ fontSize: 32, fontWeight: '700', color: ink }}>{money(balance)} {t('walletUnit')}</Text>
+      {tariffCode ? <Text style={{ color: c.muted, marginTop: 6 }}>{t('walletTariffPay')}</Text> : null}
       <Text style={{ color: c.muted, marginVertical: 8 }}>{t('walletAmountHint')}</Text>
       <Field value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0" />
+      <Text style={{ color: c.muted, marginVertical: 8 }}>{t('promoCode')}</Text>
+      <Field value={promo} onChangeText={(value) => setPromo(String(value || '').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase())} onBlur={applyPromo} placeholder="PROMO" autoCapitalize="characters" />
+      {promo.trim() ? (
+        <Btn ghost title={promoOk ? t('promoAccepted') : t('promoAccept')} onPress={applyPromo} />
+      ) : null}
+      {promoNote ? <Text style={{ color: c.muted, marginBottom: 8 }}>{promoNote}</Text> : null}
       <Text style={{ color: ink, fontWeight: '800', fontSize: 16, marginBottom: 8 }}>{t('payMethodTitle')}</Text>
       <View style={{ borderRadius: 18, borderWidth: 1, borderColor: line, backgroundColor: card, overflow: 'hidden', marginBottom: 8 }}>
         {PAY_MAIN.map((item, index) => (

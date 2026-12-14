@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { api } from '../api'
 import { dashText } from '../dash-text'
-import { money } from '../format'
+import { money, postedWhen } from '../format'
 import { errorText, useI18n } from '../i18n'
 import { useRefreshTick } from '../refresh'
 import { useAuth } from '../state'
@@ -265,6 +265,7 @@ export function DashUsersScreen() {
   const [rows, setRows] = useState([])
   const [days, setDays] = useState({})
   const [limits, setLimits] = useState({})
+  const [refs, setRefs] = useState({})
   const refreshTick = useRefreshTick()
   function load() { api('/api/manage/users/').then((data) => setRows(Array.isArray(data) ? data : [])).catch(() => {}) }
   useEffect(load, [refreshTick])
@@ -275,6 +276,14 @@ export function DashUsersScreen() {
       {rows.map((item) => (
         <View key={item.id} style={{ backgroundColor: '#fff', borderRadius: 16, padding: 12, marginBottom: 8 }}>
           <Text style={{ fontWeight: '700' }}>{item.phone_display} · {item.name || '—'}</Text>
+          <Text style={{ color: colors.muted }}>{s('registeredAt')}: {item.created_at ? postedWhen(item.created_at, lang) : '—'}</Text>
+          <Text style={{ color: colors.muted }}>{s('lastLoginAt')}: {item.last_login ? postedWhen(item.last_login, lang) : '—'}</Text>
+          <Field
+            label={s('referral')}
+            value={refs[item.id] ?? (item.referral_code || '')}
+            onChangeText={(value) => setRefs((current) => ({ ...current, [item.id]: value }))}
+          />
+          <Btn ghost title={s('save')} onPress={() => patch(item.id, { referral_code: (refs[item.id] ?? item.referral_code || '').trim() })} />
           <Text>{s(item.role)} · Somon {item.somon_enabled ? s('active') : s('inactive')}</Text>
           <Text style={{ color: colors.muted }}>{s('numbers')}: {item.reveals_used}/{item.reveal_unlimited ? '∞' : item.reveal_limit}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>

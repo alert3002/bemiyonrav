@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Linking, Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { api } from '../api'
 import { money, pick } from '../format'
 import { errorText, useI18n } from '../i18n'
@@ -19,23 +19,17 @@ export function TariffsScreen({ navigation }) {
   useEffect(() => { api('/api/tariffs/').then(setPlans).catch(() => {}) }, [refreshTick])
   const items = plans[role] || []
 
-  async function buy(plan) {
+  function buy(plan) {
     if (!user) {
       navigation.navigate('Login')
       return
     }
     if (Number(plan.price) <= 0) return
-    setBusy(plan.code)
-    setError('')
-    try {
-      const data = await api('/api/payments/tariff/', { method: 'POST', body: { audience: role, code: plan.code } })
-      if (data.order_id) navigation.navigate('PayResult', { orderId: data.order_id })
-      if (data.payment_link) await Linking.openURL(data.payment_link)
-      else if (!data.order_id) setError(t('pay_failed'))
-    } catch (err) {
-      setError(errorText(err, t))
-    }
-    setBusy('')
+    navigation.navigate('Wallet', {
+      amount: String(plan.price),
+      tariff: plan.code,
+      audience: role,
+    })
   }
 
   return (

@@ -24,10 +24,19 @@ import { MessagesScreen } from './src/screens/messages'
 import { PayResultScreen, TariffsScreen } from './src/screens/money'
 import { SuggestScreen } from './src/screens/suggest'
 import { DashboardScreen, DashDictsScreen, DashGeoScreen, DashListingScreen, DashListingsScreen, DashSettingsScreen, DashSuggestionsScreen, DashTariffsScreen, DashUsersScreen } from './src/screens/dashboard'
+import { trackScreen } from './src/track'
 import { UpdateGate } from './src/update'
 
 const Stack = createNativeStackNavigator()
 const Tab = createBottomTabNavigator()
+let lastTrackedRoute = ''
+
+function activeRoute(state) {
+  if (!state) return null
+  const route = state.routes[state.index]
+  if (route?.state) return activeRoute(route.state)
+  return route
+}
 
 function AddScreen() {
   return null
@@ -200,7 +209,17 @@ export default function App() {
           <SavedProvider>
             <RefreshProvider>
             <MenuProvider>
-            <NavigationContainer ref={navigationRef}>
+            <NavigationContainer
+              ref={navigationRef}
+              onStateChange={(state) => {
+                const route = activeRoute(state)
+                if (!route?.name) return
+                const key = `${route.name}:${route.params?.id || ''}`
+                if (key === lastTrackedRoute) return
+                lastTrackedRoute = key
+                trackScreen(route.name, route.params)
+              }}
+            >
               <ThemeBar />
               <OfflineBanner />
               <PushBootstrap navigationRef={navigationRef} />

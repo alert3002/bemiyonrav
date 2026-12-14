@@ -28,6 +28,12 @@ async function ensureAndroidChannel() {
     vibrationPattern: [0, 250, 180, 250],
     lightColor: '#1F3B5C',
   })
+  await Notifications.setNotificationChannelAsync('news', {
+    name: 'Новости',
+    importance: Notifications.AndroidImportance.HIGH,
+    vibrationPattern: [0, 250, 180, 250],
+    lightColor: '#1F3B5C',
+  })
   androidChannelReady = true
 }
 

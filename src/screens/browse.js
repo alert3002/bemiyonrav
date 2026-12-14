@@ -174,6 +174,8 @@ export function HomeScreen({ navigation }) {
   const [applied, setApplied] = useState({ sort: 'random' })
   const [geo, setGeo] = useState({ districts: [] })
   const [somonUrl, setSomonUrl] = useState('')
+  const [somonPhone, setSomonPhone] = useState('')
+  const [needSomonPhone, setNeedSomonPhone] = useState(false)
   const [somonNote, setSomonNote] = useState('')
   const [menu, setMenu] = useState(false)
   const [pushOpen, setPushOpen] = useState(false)
@@ -308,17 +310,29 @@ export function HomeScreen({ navigation }) {
     {user?.somon_enabled && (
       <View style={[styles.somon, dark && { backgroundColor: '#15202b' }]}>
         <TextInput value={somonUrl} onChangeText={setSomonUrl} placeholder="https://somon.tj/adv/..." placeholderTextColor="#8aa0b8" style={[styles.somonInput, dark && { backgroundColor: '#121c27', color: '#e8eef5', borderColor: '#3d5268' }]} />
+        {needSomonPhone ? (
+          <TextInput value={somonPhone} onChangeText={setSomonPhone} placeholder="+992..." keyboardType="phone-pad" placeholderTextColor="#8aa0b8" style={[styles.somonInput, { maxWidth: 130 }, dark && { backgroundColor: '#121c27', color: '#e8eef5', borderColor: '#3d5268' }]} />
+        ) : null}
         <Pressable style={styles.somonBtn} onPress={async () => {
           try {
-            const result = await api('/api/me/somon/', { method: 'POST', body: { url: somonUrl } })
+            const body = { url: somonUrl }
+            if (somonPhone.trim()) body.phone = somonPhone.trim()
+            const result = await api('/api/me/somon/', { method: 'POST', body })
             setSomonNote(result.path || 'OK')
             setSomonUrl('')
+            setSomonPhone('')
+            setNeedSomonPhone(false)
             if (result.path) {
               const id = String(result.path).split('/').filter(Boolean).pop()
               if (id) navigation.navigate('Detail', { id: Number(id) })
             }
           } catch (err) {
-            setSomonNote(err.code === 'need_phone' ? t('somonNoPhone') : (String(err.code || '').includes(' ') ? err.code : t('somonFail')))
+            if (err.code === 'need_phone') {
+              setNeedSomonPhone(true)
+              setSomonNote(t('somonNoPhone'))
+            } else {
+              setSomonNote(String(err.code || '').includes(' ') ? err.code : t('somonFail'))
+            }
           }
         }}>
           <Text style={styles.mapFabText}>OK</Text>
