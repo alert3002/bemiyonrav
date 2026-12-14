@@ -283,7 +283,7 @@ export function DashUsersScreen() {
             value={refs[item.id] ?? (item.referral_code || '')}
             onChangeText={(value) => setRefs((current) => ({ ...current, [item.id]: value }))}
           />
-          <Btn ghost title={s('save')} onPress={() => patch(item.id, { referral_code: (refs[item.id] ?? item.referral_code || '').trim() })} />
+          <Btn ghost title={s('save')} onPress={() => patch(item.id, { referral_code: ((refs[item.id] ?? item.referral_code) || '').trim() })} />
           <Text>{s(item.role)} · Somon {item.somon_enabled ? s('active') : s('inactive')}</Text>
           <Text style={{ color: colors.muted }}>{s('numbers')}: {item.reveals_used}/{item.reveal_unlimited ? '∞' : item.reveal_limit}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
