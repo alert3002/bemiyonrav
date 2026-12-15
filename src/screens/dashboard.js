@@ -280,7 +280,7 @@ export function DashUsersScreen() {
           <Text style={{ color: colors.muted }}>{s('lastLoginAt')}: {item.last_login ? postedWhen(item.last_login, lang) : '—'}</Text>
           <Field
             label={s('referral')}
-            value={refs[item.id] ?? (item.referral_code || '')}
+            value={refs[item.id] ?? item.referral_code ?? ''}
             onChangeText={(value) => setRefs((current) => ({ ...current, [item.id]: value }))}
           />
           <Btn ghost title={s('save')} onPress={() => patch(item.id, { referral_code: ((refs[item.id] ?? item.referral_code) || '').trim() })} />
@@ -305,7 +305,7 @@ export function DashUsersScreen() {
           <Btn ghost title={s('save')} onPress={() => { if (days[item.id]) patch(item.id, { client_tariff: item.client_plan?.code || 'simple', client_days: Number(days[item.id]) }) }} />
           {item.role === 'owner' ? (
             <>
-              <Field label={s('listingLimit')} value={limits[item.id] ?? String(item.listing_limit || '')} keyboardType="number-pad" onChangeText={(value) => setLimits((current) => ({ ...current, [item.id]: value }))} />
+              <Field label={s('listingLimit')} value={limits[item.id] ?? (item.listing_limit != null ? String(item.listing_limit) : '')} keyboardType="number-pad" onChangeText={(value) => setLimits((current) => ({ ...current, [item.id]: value }))} />
               <Btn ghost title={s('save')} onPress={() => patch(item.id, { listing_limit: Number(limits[item.id] || item.listing_limit) })} />
             </>
           ) : null}
