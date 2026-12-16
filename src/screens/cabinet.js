@@ -9,6 +9,7 @@ import { SvgUri } from 'react-native-svg'
 import { Icon } from '../icons'
 import { useRefreshTick } from '../refresh'
 import { useAuth, usePrefs } from '../state'
+import { currentAppVersion } from '../update'
 import { Btn, Field, Screen, colors, useColors } from '../ui'
 
 const PAY_MAIN = [
@@ -456,6 +457,7 @@ export function WalletScreen({ route, navigation }) {
     const number = Number(amount)
     if (number < 2) { setError(t('pay_min')); return }
     if (number > 5000) { setError(t('pay_max')); return }
+    const canBalance = tariffCode && Number(balance) >= number
     setBusy(true)
     setError('')
     try {
@@ -465,7 +467,7 @@ export function WalletScreen({ route, navigation }) {
           body: {
             audience: tariffAudience || 'client',
             code: tariffCode,
-            payment_method: method,
+            payment_method: canBalance ? 'balance' : method,
             promo_code: promo.trim(),
           },
         })
@@ -473,6 +475,12 @@ export function WalletScreen({ route, navigation }) {
           method: 'POST',
           body: { amount: number, payment_method: method, promo_code: promo.trim() },
         })
+      if (row.paid_from === 'balance') {
+        setBalance(row.balance)
+        setUser((current) => (current ? { ...current, balance: row.balance } : current))
+        navigation.navigate('PayResult', { orderId: row.order_id })
+        return
+      }
       if (row.payment_link) await Linking.openURL(row.payment_link)
       else if (row.order_id) navigation.navigate('PayResult', { orderId: row.order_id })
       else setError(t('pay_failed'))
@@ -482,6 +490,7 @@ export function WalletScreen({ route, navigation }) {
       setBusy(false)
     }
   }
+  const canBalance = tariffCode && Number(balance) >= Number(amount || 0)
   return (
     <Screen scroll>
       <Text style={{ fontSize: 32, fontWeight: '700', color: ink }}>{money(balance)} {t('walletUnit')}</Text>
@@ -494,20 +503,24 @@ export function WalletScreen({ route, navigation }) {
         <Btn ghost title={promoOk ? t('promoAccepted') : t('promoAccept')} onPress={applyPromo} />
       ) : null}
       {promoNote ? <Text style={{ color: c.muted, marginBottom: 8 }}>{promoNote}</Text> : null}
-      <Text style={{ color: ink, fontWeight: '800', fontSize: 16, marginBottom: 8 }}>{t('payMethodTitle')}</Text>
-      <View style={{ borderRadius: 18, borderWidth: 1, borderColor: line, backgroundColor: card, overflow: 'hidden', marginBottom: 8 }}>
-        {PAY_MAIN.map((item, index) => (
-          <Pressable key={item.id} onPress={() => setMethod(item.id)} style={{ minHeight: 58, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: index ? 1 : 0, borderTopColor: line }}>
-            <PayMark logo={item.logo} />
-            <Text style={{ flex: 1, color: ink, fontWeight: '700' }}>{item.label}</Text>
-            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: method === item.id ? colors.navy : '#c5ced8', backgroundColor: method === item.id ? colors.navy : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-              {method === item.id ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' }} /> : null}
-            </View>
-          </Pressable>
-        ))}
-      </View>
+      {!canBalance ? (
+        <>
+          <Text style={{ color: ink, fontWeight: '800', fontSize: 16, marginBottom: 8 }}>{t('payMethodTitle')}</Text>
+          <View style={{ borderRadius: 18, borderWidth: 1, borderColor: line, backgroundColor: card, overflow: 'hidden', marginBottom: 8 }}>
+            {PAY_MAIN.map((item, index) => (
+              <Pressable key={item.id} onPress={() => setMethod(item.id)} style={{ minHeight: 58, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: index ? 1 : 0, borderTopColor: line }}>
+                <PayMark logo={item.logo} />
+                <Text style={{ flex: 1, color: ink, fontWeight: '700' }}>{item.label}</Text>
+                <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: method === item.id ? colors.navy : '#c5ced8', backgroundColor: method === item.id ? colors.navy : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                  {method === item.id ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' }} /> : null}
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      ) : null}
       {error ? <Text style={{ color: colors.bad }}>{error}</Text> : null}
-      <Btn title={t('walletTopupBtn')} disabled={busy} onPress={pay} />
+      <Btn title={canBalance ? t('walletPayBalanceBtn') : t('walletTopupBtn')} disabled={busy} onPress={pay} />
     </Screen>
   )
 }
@@ -918,7 +931,7 @@ export function AboutScreen() {
     <Screen>
       <Text style={{ fontSize: 28, fontWeight: '700', color: ink }}>{t('brand')}</Text>
       <Text style={{ color: ink, marginVertical: 10, lineHeight: 22 }}>{t('aboutText')}</Text>
-      <Text style={{ color: c.muted }}>{t('aboutVersion', { version: '1.0.2' })}</Text>
+      <Text style={{ color: c.muted }}>{t('aboutVersion', { version: currentAppVersion() })}</Text>
       <Pressable onPress={() => Linking.openURL('https://bemiyonrav.tj/privacy')} style={{ marginTop: 16 }}>
         <Text style={{ color: colors.navy, fontWeight: '700', textDecorationLine: 'underline' }}>{t('privacy')}</Text>
       </Pressable>

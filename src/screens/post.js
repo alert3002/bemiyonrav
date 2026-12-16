@@ -44,7 +44,7 @@ export function PostScreen({ navigation, route }) {
   const editId = route.params?.id
   const wizard = Boolean(route.params?.wizard)
   const { t, lang } = useI18n()
-  const { user } = useAuth()
+  const { user, setUser } = useAuth()
   const c = useColors()
   const dark = usePrefs().theme === 'dark'
   const L = (ru, tj) => (lang === 'tj' ? tj : ru)
@@ -239,10 +239,18 @@ export function PostScreen({ navigation, route }) {
       const saved = editId
         ? await api(`/api/me/listings/${editId}/`, { method: 'PATCH', form: data })
         : await api('/api/me/listings/', { method: 'POST', form: data })
+      try {
+        const me = await api('/api/auth/me/')
+        if (me?.user) setUser(me.user)
+      } catch (_) { /* ignore */ }
       const price = Number(saved?.plan_detail?.price || 0)
       const code = saved?.plan_detail?.code
       if (saved?.payment_status === 'unpaid' && price > 0 && code) {
-        navigation.replace('Tariffs', { role: 'owner', pay: code })
+        navigation.replace('Wallet', {
+          amount: String(price),
+          tariff: code,
+          audience: 'owner',
+        })
         return
       }
       setDone(true)
@@ -572,7 +580,17 @@ export function PostScreen({ navigation, route }) {
             )
           })}
           {selected && Number(selected.price) > 0 ? (
-            <Input title={t('paymentNote')} value={form.payment_note} onChangeText={(value) => set('payment_note', value)} />
+            <Text style={{ color: c.muted, marginTop: 4 }}>
+              {Number(user?.balance || 0) >= Number(selected.price)
+                ? t('payFromBalance', {
+                    price: money(selected.price),
+                    balance: money(user?.balance || 0),
+                  })
+                : t('payNeedSmartPay', {
+                    price: money(selected.price),
+                    balance: money(user?.balance || 0),
+                  })}
+            </Text>
           ) : null}
           {mustConfirm ? (
             <Pressable onPress={() => set('ownership_confirmed', !form.ownership_confirmed)} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
